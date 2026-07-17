@@ -73,6 +73,7 @@ To support this recommendation with industry evidence, case studies of tech and 
 ├── bank_customer_attrition_insights_V2.ipynb  # Complete Jupyter Notebook with code and analysis
 ├── data/                     # Raw and processed datasets
 └── visualizations/           # Generated charts (Correlation Heatmap, Confusion Matrix, ROC Curve)
+```
 ---
 
 ## 🚀 Technologies Used
