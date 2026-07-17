@@ -70,7 +70,7 @@ To support this recommendation with industry evidence, case studies of tech and 
 ```text
 .
 ├── README.md                 # Project documentation and business insights
-├── bank_customer_attrition_insights_V2.ipynb  # Complete Jupyter Notebook with code and analysis
+├── bank_customer_attrition_insights_V3.ipynb  # Complete Jupyter Notebook with code and analysis
 ├── data/                     # Raw and processed datasets
 └── visualizations/           # Generated charts (Correlation Heatmap, Confusion Matrix, ROC Curve)
 ```
