@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>The Complain Variable — A Churn Model Investigation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --ink:#101a24;
+    --ink-2:#16222e;
+    --paper:#eee7d8;
+    --paper-dim:#c9c0a8;
+    --brass:#c9a24b;
+    --brass-dim:#8a7238;
+    --flag:#c1572d;
+    --safe:#5b8a72;
+    --rule: rgba(238,231,216,0.14);
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--ink);
+    color:var(--paper);
+    font-family:'Source Serif 4', Georgia, serif;
+    line-height:1.55;
+  }
+  .mono{font-family:'IBM Plex Mono', ui-monospace, monospace;}
+  a{color:var(--brass);}
+
+  .wrap{max-width:760px; margin:0 auto; padding:0 1.5rem;}
+
+  /* ---------- Hero ---------- */
+  .hero{
+    min-height:92vh;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    border-bottom:1px solid var(--rule);
+    position:relative;
+  }
+  .case-no{
+    font-size:0.8rem;
+    letter-spacing:0.04em;
+    color:var(--brass);
+    margin-bottom:1.2rem;
+  }
+  .hero h1{
+    font-size:clamp(2rem, 5vw, 3.1rem);
+    font-weight:600;
+    margin:0 0 1.2rem;
+    max-width:14ch;
+  }
+  .hero .lede{
+    font-size:1.15rem;
+    color:var(--paper-dim);
+    max-width:56ch;
+    margin:0 0 2.2rem;
+  }
+  .hero .metric-row{
+    display:flex;
+    gap:2.5rem;
+    flex-wrap:wrap;
+    opacity:0;
+    transform:translateY(14px);
+    animation:rise .8s ease-out .3s forwards;
+  }
+  @keyframes rise{to{opacity:1; transform:translateY(0);}}
+  .metric{
+    border-left:2px solid var(--brass-dim);
+    padding-left:0.9rem;
+  }
+  .metric .num{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:2rem;
+    font-weight:600;
+    color:var(--brass);
+    display:block;
+  }
+  .metric .lbl{
+    font-size:0.82rem;
+    color:var(--paper-dim);
+  }
+
+  /* ---------- Section scaffolding ---------- */
+  section{padding:4.5rem 0; border-bottom:1px solid var(--rule);}
+  .tag{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:0.78rem;
+    color:var(--brass);
+    margin-bottom:0.8rem;
+  }
+  h2{
+    font-size:1.7rem;
+    font-weight:600;
+    margin:0 0 1.1rem;
+    max-width:22ch;
+  }
+  p{color:var(--paper); max-width:62ch;}
+  p.dim{color:var(--paper-dim);}
+
+  /* ---------- Exhibit boxes (evidence) ---------- */
+  .exhibit{
+    background:var(--ink-2);
+    border:1px solid var(--rule);
+    border-left:3px solid var(--brass);
+    padding:1.3rem 1.5rem;
+    margin:1.6rem 0;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:0.92rem;
+    color:var(--paper-dim);
+  }
+  .exhibit .src{color:var(--brass); font-size:0.75rem; margin-bottom:0.5rem; display:block;}
+  .exhibit.flagged{border-left-color:var(--flag);}
+  .exhibit.flagged .src{color:var(--flag);}
+
+  /* ---------- Chart cards ---------- */
+  .chart-card{
+    background:var(--ink-2);
+    border:1px solid var(--rule);
+    border-radius:4px;
+    padding:1.3rem 1.3rem 0.6rem;
+    margin:1.8rem 0;
+  }
+  .chart-card canvas{max-height:260px;}
+
+  /* ---------- Comparison ledger ---------- */
+  .ledger{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:1px;
+    background:var(--rule);
+    margin:2rem 0;
+    border:1px solid var(--rule);
+  }
+  .ledger-col{background:var(--ink); padding:1.5rem;}
+  .ledger-col h3{
+    font-size:1rem;
+    font-family:'IBM Plex Mono', monospace;
+    margin:0 0 1rem;
+    padding-bottom:0.8rem;
+    border-bottom:1px solid var(--rule);
+  }
+  .ledger-col.flagged h3{color:var(--flag);}
+  .ledger-col.caution h3{color:var(--brass);}
+  .ledger-row{
+    display:flex;
+    justify-content:space-between;
+    padding:0.5rem 0;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:0.88rem;
+    border-bottom:1px dashed var(--rule);
+  }
+  .ledger-row .v{color:var(--paper); font-weight:600;}
+  .ledger-row.hot .v{color:var(--flag);}
+  @media (max-width:640px){.ledger{grid-template-columns:1fr;}}
+
+  /* ---------- Verdict ---------- */
+  .verdict{
+    background:var(--ink-2);
+    border:1px solid var(--brass-dim);
+    padding:1.8rem 1.8rem;
+    margin:2rem 0;
+  }
+  .verdict .stamp{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:0.75rem;
+    color:var(--brass);
+    letter-spacing:0.05em;
+    margin-bottom:0.7rem;
+  }
+
+  /* ---------- Recommendations ---------- */
+  .rec{
+    display:flex;
+    gap:1rem;
+    padding:1rem 0;
+    border-bottom:1px solid var(--rule);
+    align-items:baseline;
+  }
+  .rec .conf{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:0.7rem;
+    padding:0.2rem 0.55rem;
+    border:1px solid var(--brass-dim);
+    color:var(--brass);
+    white-space:nowrap;
+  }
+  .rec .conf.med{border-color:var(--paper-dim); color:var(--paper-dim);}
+
+  /* ---------- Footer / CTA ---------- */
+  footer{padding:4rem 0 5rem;}
+  .cta{
+    display:inline-block;
+    margin-top:1.2rem;
+    padding:0.85rem 1.6rem;
+    border:1px solid var(--brass);
+    color:var(--brass);
+    text-decoration:none;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:0.9rem;
+    transition:background .2s, color .2s;
+  }
+  .cta:hover{background:var(--brass); color:var(--ink);}
+  .byline{margin-top:3rem; padding-top:1.5rem; border-top:1px solid var(--rule); color:var(--paper-dim); font-size:0.9rem;}
+  .byline a{margin-right:1rem;}
+</style>
+</head>
+<body>
+
+<section class="hero">
+  <div class="wrap">
+    <div class="case-no mono">CASE FILE — BANK CUSTOMER ATTRITION</div>
+    <h1>A model that looked too good to be true. It was.</h1>
+    <p class="lede">A logistic regression hit 99.85% accuracy predicting which bank customers would leave. Instead of publishing that number, I investigated it — and found a second, unexpected problem along the way.</p>
+    <div class="metric-row">
+      <div class="metric"><span class="num">0.996</span><span class="lbl">correlation, one variable, to the outcome</span></div>
+      <div class="metric"><span class="num">14%</span><span class="lbl">recall of the "safe" replacement model</span></div>
+      <div class="metric"><span class="num">2</span><span class="lbl">models built to settle it honestly</span></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="tag">01 — THE FLAG</div>
+    <h2>One field explained almost everything.</h2>
+    <p>Among 17 candidate features describing 10,000 bank customers, one — whether the customer had ever filed a complaint — correlated at 0.996 with whether they'd left the bank. Near-perfect correlation with a binary outcome is not a gift. It's a reason to stop.</p>
+    <div class="exhibit flagged">
+      <span class="src">EXHIBIT A — statsmodels fit diagnostics, Track A</span>
+      "Possibly complete quasi-separation: a fraction 0.35 of observations can be perfectly predicted."
+    </div>
+    <p class="dim">The fitting library itself raised this — not a hunch, not a correlation heatmap read too eagerly. And the dataset had no timestamp field, so there was no way to check whether a complaint was logged before a customer left, or as part of closing the account.</p>
+    <div class="chart-card">
+      <canvas id="corrChart"></canvas>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="tag">02 — THE TEST</div>
+    <h2>Two independent investigations, not one guess.</h2>
+    <p>With no timestamps to settle the question directly, I ran the same automated variable-selection process twice — once with the suspect field available, once with it removed from consideration entirely, so other variables had a genuine chance to take its place.</p>
+    <div class="ledger">
+      <div class="ledger-col flagged">
+        <h3>TRACK A — with Complain</h3>
+        <div class="ledger-row"><span>Features</span><span class="v">Age, IsActiveMember, Complain</span></div>
+        <div class="ledger-row hot"><span>Accuracy</span><span class="v">99.85%</span></div>
+        <div class="ledger-row hot"><span>Recall</span><span class="v">99.51%</span></div>
+        <div class="ledger-row"><span>Reading</span><span class="v">Detects, doesn't predict</span></div>
+      </div>
+      <div class="ledger-col caution">
+        <h3>TRACK B — without Complain</h3>
+        <div class="ledger-row"><span>Features</span><span class="v">CreditScore, Age, Balance, IsActiveMember</span></div>
+        <div class="ledger-row"><span>Accuracy</span><span class="v">80.95%</span></div>
+        <div class="ledger-row hot"><span>Recall</span><span class="v">14.22%</span></div>
+        <div class="ledger-row"><span>Reading</span><span class="v">Not production-ready</span></div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <canvas id="recallChart"></canvas>
+    </div>
+    <p class="dim">Track B's accuracy looks respectable in isolation — until you note the dataset's churn rate is ~20%, so predicting "nobody leaves" already scores ~80%. A 14% recall model catches fewer than one leaving customer in seven.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="tag">03 — THE VERDICT</div>
+    <h2>Neither model ships. Here's what does.</h2>
+    <div class="verdict">
+      <div class="stamp">CONCLUSION</div>
+      <p style="margin:0;">A complaint is a strong signal — but for triggering an immediate human follow-up, not for a model claiming to predict churn before it happens. And building a genuinely proactive model still requires solving the problem this investigation surfaced: a p-value-only feature selection quietly optimizes for statistical significance, not for catching the minority of customers who actually leave.</p>
+    </div>
+    <div class="rec"><span class="conf">HIGH CONFIDENCE</span><p style="margin:0;">Route any complaint to fast retention follow-up — justified on its own, independent of the modeling question.</p></div>
+    <div class="rec"><span class="conf">HIGH CONFIDENCE</span><p style="margin:0;">Never report Track A's accuracy as expected production performance.</p></div>
+    <div class="rec"><span class="conf med">MEDIUM CONFIDENCE</span><p style="margin:0;">Age and account activity are the most defensible proactive levers found so far — worth a pilot.</p></div>
+    <div class="rec"><span class="conf med">MEDIUM CONFIDENCE</span><p style="margin:0;">Before deploying anything like Track B, rebuild with class-imbalance handling — not a straight p-value cutoff.</p></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="tag">FULL CASE FILE</div>
+    <h2>Every step, every number, every mistake I corrected along the way.</h2>
+    <p class="dim">Methodology, code, VIF diagnostics, and the audit trail that led here — including what I got wrong on the first pass.</p>
+    <a class="cta" href="https://github.com/JALILOHUB/churn-prediction-statistical-optimization" target="_blank" rel="noopener">View the repository →</a>
+    <div class="byline">
+      <a href="https://www.linkedin.com/in/abdeljalil-el-khyati" target="_blank" rel="noopener">LinkedIn</a>
+      <a href="https://jalilohub.github.io/dataprojects/" target="_blank" rel="noopener">Portfolio</a>
+      <a href="https://github.com/JALILOHUB" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+const mono = "'IBM Plex Mono', monospace";
+Chart.defaults.color = '#c9c0a8';
+Chart.defaults.font.family = mono;
+Chart.defaults.font.size = 11;
+
+new Chart(document.getElementById('corrChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Complain', 'Age', 'IsActiveMember', 'NumOfProducts', 'Balance', 'CreditScore'],
+    datasets: [{
+      data: [0.996, 0.285, -0.156, -0.048, 0.118, -0.027],
+      backgroundColor: ctx => ctx.raw === 0.996 ? '#c1572d' : '#8a7238',
+      borderRadius: 2,
+      barThickness: 22
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    plugins: { legend: { display: false }, title: { display: true, text: 'Correlation with churn (Exited)', color:'#eee7d8', font:{size:12, family: mono} } },
+    scales: {
+      x: { grid: { color: 'rgba(238,231,216,0.08)' }, min: -0.3, max: 1 },
+      y: { grid: { display: false } }
+    }
+  }
+});
+
+new Chart(document.getElementById('recallChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Accuracy', 'Recall'],
+    datasets: [
+      { label: 'Track A (with Complain)', data: [99.85, 99.51], backgroundColor: '#c1572d', borderRadius:2 },
+      { label: 'Track B (without Complain)', data: [80.95, 14.22], backgroundColor: '#8a7238', borderRadius:2 }
+    ]
+  },
+  options: {
+    plugins: {
+      legend: { position: 'bottom', labels:{boxWidth:12, font:{family:mono, size:11}} },
+      title: { display: true, text: 'The gap that matters', color:'#eee7d8', font:{size:12, family: mono} }
+    },
+    scales: {
+      y: { grid: { color: 'rgba(238,231,216,0.08)' }, max: 100, ticks:{callback:v=>v+'%'} },
+      x: { grid: { display: false } }
+    }
+  }
+});
+</script>
+</body>
+</html>
